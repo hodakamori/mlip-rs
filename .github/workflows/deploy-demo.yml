@@ -1,0 +1,152 @@
+name: Deploy demo to AWS S3 + CloudFront
+
+# The browser demo (demo/): MACE-MP-0 small as a wasm32 module, built from the
+# trained model here, tested, and served from a private S3 bucket behind
+# CloudFront (deploy/terraform; same layout as megane's demo). Needs the
+# AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY repository secrets.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+  APP_NAME: mlip-rs
+
+jobs:
+  deploy:
+    name: Build, test and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+
+      - name: Python environment (CPU torch, mace-torch 0.3.17)
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python .venv/bin/python mace-torch==0.3.17 ase
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: mlip-models-v1-${{ hashFiles('scripts/fetch_models.sh') }}
+      - name: Foundation models (checksum-pinned)
+        run: bash scripts/fetch_models.sh
+
+      - name: Generate the MACE-MP-0 small kernels and build the wasm module
+        run: |
+          PYTHONPATH=codegen .venv/bin/python -m mlip_codegen generate models/mace-mp-0-small.model --family mace --name mace-mp-0-small
+          bash demo/build-wasm.sh
+
+      - name: Install, test and build the demo
+        working-directory: demo
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run typecheck
+          npm test
+          npm run build
+          npm run e2e
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Ensure S3 state bucket exists
+        run: |
+          set -euo pipefail
+          aws s3api head-bucket --bucket "${APP_NAME}-terraform-state" 2>/dev/null || \
+            aws s3 mb "s3://${APP_NAME}-terraform-state" --region "$AWS_REGION"
+
+      - name: Terraform init
+        working-directory: deploy/terraform
+        run: terraform init
+
+      - name: Terraform apply
+        working-directory: deploy/terraform
+        run: terraform apply -auto-approve
+
+      - name: Export Terraform outputs
+        id: tf
+        working-directory: deploy/terraform
+        run: |
+          set -euo pipefail
+          {
+            echo "bucket_name=$(terraform output -raw bucket_name)"
+            echo "distribution_id=$(terraform output -raw cloudfront_distribution_id)"
+            echo "service_url=$(terraform output -raw service_url)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Sync static site to S3
+        run: |
+          set -euo pipefail
+          bucket="${{ steps.tf.outputs.bucket_name }}"
+          # Hashed Vite assets: cached for a year. The wasm module is left out
+          # here (and so never deleted by --delete; see below).
+          aws s3 sync demo/dist/ "s3://$bucket/" \
+            --delete \
+            --exclude "*.html" \
+            --exclude "*.wasm" \
+            --cache-control "public,max-age=31536000,immutable"
+          # The ~33 MB wasm module: CloudFront compresses only objects up to
+          # 10 MB, so upload it gzip-encoded (about 18 % smaller) ...
+          keep=()
+          for wasm in demo/dist/assets/*.wasm; do
+            name="assets/$(basename "$wasm")"
+            keep+=("$name")
+            gzip -9 -c "$wasm" > "$wasm.gz"
+            aws s3 cp "$wasm.gz" "s3://$bucket/$name" \
+              --content-type application/wasm \
+              --content-encoding gzip \
+              --cache-control "public,max-age=31536000,immutable"
+          done
+          # ... and remove modules of earlier builds (their hash differs).
+          for old in $(aws s3api list-objects-v2 --bucket "$bucket" --prefix assets/ --query "Contents[?ends_with(Key, '.wasm')].Key" --output text); do
+            [[ "$old" == "None" ]] && continue
+            if [[ ! " ${keep[*]} " == *" $old "* ]]; then aws s3 rm "s3://$bucket/$old"; fi
+          done
+          # Every HTML entry point: short cache, so a deploy is picked up at once.
+          for html in demo/dist/*.html; do
+            aws s3 cp "$html" "s3://$bucket/$(basename "$html")" \
+              --cache-control "public,max-age=0,must-revalidate" \
+              --content-type "text/html; charset=utf-8"
+          done
+
+      - name: Invalidate CloudFront cache
+        run: |
+          set -euo pipefail
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ steps.tf.outputs.distribution_id }}" \
+            --paths "/*" \
+            --no-cli-pager
+
+      - name: Print deployment summary
+        run: |
+          {
+            echo "## Deployment Complete"
+            echo "URL: ${{ steps.tf.outputs.service_url }}"
+            echo "Bucket: ${{ steps.tf.outputs.bucket_name }}"
+            echo "Distribution: ${{ steps.tf.outputs.distribution_id }}"
+          } >> "$GITHUB_STEP_SUMMARY"
