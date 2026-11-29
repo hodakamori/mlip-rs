@@ -1,12 +1,11 @@
 name: Deploy demo to AWS S3 + CloudFront
 
-# The browser demo (demo/): MACE-MP-0 small as a wasm32 module, built from the
-# trained model here, tested, and served from a private S3 bucket behind
-# CloudFront (deploy/terraform; same layout as megane's demo). Needs the
-# AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY repository secrets.
+# The browser demo (demo/) served from a private S3 bucket behind CloudFront
+# (deploy/terraform; same layout as megane's demo). The demo is published to
+# GitHub Pages on every push to main (deploy-pages.yml); this workflow is the
+# manual alternative for a custom domain. Needs the AWS_ACCESS_KEY_ID /
+# AWS_SECRET_ACCESS_KEY repository secrets.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

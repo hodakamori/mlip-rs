@@ -1,6 +1,7 @@
 // Browser end-to-end check of the built demo (demo/dist), in headless Chromium.
 //
 //   npm run build && npm run e2e            (SCREENSHOT_DIR=... to keep screenshots)
+//   E2E_BASE=/mlip-rs/ npm run e2e          (served under a path, as on GitHub Pages)
 //
 // 1. the page loads the wasm module (served gzip-encoded, as deployed) and
 //    the default preset (water);
@@ -21,8 +22,15 @@ const expected = JSON.parse(readFileSync(join(here, "..", "tests", "expected.jso
 if (!existsSync(join(dist, "index.html"))) throw new Error("build the demo first (npm run build)");
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm" };
+// the site's path on the server: "/" (S3 + CloudFront) or "/mlip-rs/" (GitHub Pages)
+const base = `/${(process.env.E2E_BASE ?? "/").replace(/^\/+|\/+$/g, "")}/`.replace("//", "/");
 const server = createServer((req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
+  const pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (!pathname.startsWith(base)) {
+    res.writeHead(404).end();
+    return;
+  }
+  const path = normalize("/" + pathname.slice(base.length)).replace(/^(\.\.[/\\])+/, "");
   const file = join(dist, path === "/" ? "index.html" : path);
   if (!file.startsWith(dist) || !existsSync(file)) {
     res.writeHead(404).end();
@@ -41,7 +49,7 @@ const server = createServer((req, res) => {
 });
 const gz = {};
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}${base}`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

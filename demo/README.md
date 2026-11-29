@@ -10,10 +10,15 @@ A static page that runs MACE-MP-0 small (MIT licence) entirely in the browser.
   the structure.
 * No structure leaves the page.
 
-Deployed from `main` to `https://mlip-rs.tech-office-mori.com` by
-`.github/workflows/deploy-demo.yml`: a private S3 bucket behind CloudFront
-(`deploy/terraform`, the same layout as megane's demo). The workflow needs
-the `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` repository secrets.
+Published at **https://hodakamori.github.io/mlip-rs/** by
+`.github/workflows/deploy-pages.yml` on every push to `main`. The workflow
+builds the kernels from the trained model, runs the tests below, and
+deploys only if they pass. The page works under any path (`base: "./"`).
+
+`.github/workflows/deploy-demo.yml` (manual) serves the same build from a
+private S3 bucket behind CloudFront instead (`deploy/terraform`, the same
+layout as megane's demo; `mlip-rs.tech-office-mori.com`). It needs the
+`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` repository secrets.
 
 ## Build and run locally
 
@@ -27,7 +32,7 @@ cd demo
 npm ci
 npm run dev                      # http://localhost:5173
 npm test                         # unit tests; the wasm module vs the native energies
-npm run build && npm run e2e     # headless Chromium against dist/
+npm run build && npm run e2e     # headless Chromium against dist/ (E2E_BASE=/mlip-rs/ as on Pages)
 ```
 
 ## Measured speed

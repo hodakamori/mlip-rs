@@ -26,8 +26,9 @@ Speed of the `mace` family on a 4-core VM ([bench/RESULTS.md](bench/RESULTS.md))
 [`demo/`](demo/) runs MACE-MP-0 small entirely in the browser. The kernels
 are compiled to WebAssembly SIMD128 and run in a Web Worker; the structure is
 drawn with megane. The page offers MD, relaxation and your own XYZ files,
-with nothing to install. It is served from S3 + CloudFront
-(`https://mlip-rs.tech-office-mori.com`, deployed from `main`). In the
+with nothing to install. It is published at
+**https://hodakamori.github.io/mlip-rs/** (GitHub Pages, on every push to
+`main`; an S3 + CloudFront deployment is available as a manual workflow). In the
 browser one evaluation takes 2.5× as long as natively on one thread, and
 it is still 6–11× faster than mace-torch on the CPU.
 
@@ -41,7 +42,7 @@ it is still 6–11× faster than mace-torch on the CPU.
 | `crates/mlip-python` | PyO3 module `mlip_rs` + ASE calculator `MlipCalculator` |
 | `crates/mlip-wasm` | wasm32 module with a C ABI (`mlip_compute`, ...) |
 | `demo/` | the browser demo (Vite + TypeScript, megane renderer) |
-| `deploy/terraform` | S3 + CloudFront hosting of the demo |
+| `deploy/terraform` | optional S3 + CloudFront hosting of the demo (manual workflow) |
 | `codegen/mlip_codegen` | Python: `mace/` extracts mace-torch models, NumPy reference, Rust generator; shared helpers |
 | `generated/<family>/<model>/` | generated sources + weight blobs (not committed) |
 | `tests/` | pytest: `tests/mace/` against mace-torch; `tests/test_wasm.py` for every family |

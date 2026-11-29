@@ -1,0 +1,79 @@
+name: Deploy demo to GitHub Pages
+
+# The browser demo (demo/) at https://hodakamori.github.io/mlip-rs/: MACE-MP-0
+# small as a wasm32 module, built from the trained model here and tested in
+# headless Chromium before it is published. Needs Settings -> Pages ->
+# Source: "GitHub Actions". (deploy-demo.yml is the manual alternative that
+# serves the same build from S3 + CloudFront.)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+
+      - name: Python environment (CPU torch, mace-torch 0.3.17)
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python .venv/bin/python mace-torch==0.3.17 ase
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: mlip-models-v1-${{ hashFiles('scripts/fetch_models.sh') }}
+      - name: Foundation models (checksum-pinned)
+        run: bash scripts/fetch_models.sh
+
+      - name: Generate the MACE-MP-0 small kernels and build the wasm module
+        run: |
+          PYTHONPATH=codegen .venv/bin/python -m mlip_codegen generate models/mace-mp-0-small.model --family mace --name mace-mp-0-small
+          bash demo/build-wasm.sh
+
+      - name: Install, test and build the demo
+        working-directory: demo
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run typecheck
+          npm test
+          npm run build
+          E2E_BASE=/mlip-rs/ npm run e2e
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: demo/dist
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
