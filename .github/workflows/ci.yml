@@ -83,3 +83,42 @@ jobs:
         run: |
           RUSTFLAGS="-C target-feature=+simd128" cargo build --release -p mlip-wasm --target wasm32-unknown-unknown
           .venv/bin/python -m pytest tests/test_wasm.py -q
+
+  demo:
+    name: browser demo (wasm, unit tests, headless Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - name: Python environment (CPU torch, mace-torch 0.3.17)
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python .venv/bin/python mace-torch==0.3.17 ase
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: mlip-models-v1-${{ hashFiles('scripts/fetch_models.sh') }}
+      - name: Foundation models (checksum-pinned)
+        run: bash scripts/fetch_models.sh
+      - name: Generate the MACE-MP-0 small kernels and build the wasm module
+        run: |
+          PYTHONPATH=codegen .venv/bin/python -m mlip_codegen generate models/mace-mp-0-small.model --family mace --name mace-mp-0-small
+          bash demo/build-wasm.sh
+      - name: Type check, unit tests (wasm vs native energies), build, browser e2e
+        working-directory: demo
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run typecheck
+          npm test
+          npm run build
+          npm run e2e

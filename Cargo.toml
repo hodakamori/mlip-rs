@@ -10,3 +10,9 @@ debug = 1
 
 [profile.bench]
 inherits = "release"
+
+# wasm32 module for the browser demo: no debug info, smallest download.
+[profile.wasm]
+inherits = "release"
+debug = false
+strip = true
