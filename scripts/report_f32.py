@@ -13,12 +13,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "codegen"), str(ROOT / "bench")]
 
-import mace_rs  # noqa: E402
+import mlip_rs  # noqa: E402
 from conftest import systems_for  # noqa: E402
 
 rows = []
-for name in sys.argv[1:] or [m for m in mace_rs.available_models()]:
-    rm = mace_rs.Model(name)
+for name in sys.argv[1:] or [m for m in mlip_rs.available_models()]:
+    rm = mlip_rs.Model(name)
     systems = systems_for(name)
     from bench_torch import make_system  # noqa: E402
 

@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-unit:
+    name: Rust unit tests, fmt, clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - run: cargo fmt --all -- --check
+      # no generated models: the runtime, the family crates and the
+      # registry build and test on their own
+      - run: cargo clippy -p mlip-core -p mlip-mace -p mlip --all-targets -- -D warnings
+      - run: cargo test --release -p mlip-core -p mlip-mace -p mlip
+
+  validate:
+    name: framework comparison, invariance, NVE, wasm
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        # the kernels of every model are compiled into one extension; split
+        # the models over two runners to keep the build time per job down
+        models:
+          # (@tab / @plain: generator flags switched off, tests/mace/test_phase4_kernel.py)
+          - "rand-l0-res,rand-l0-plain,rand-l1-res,rand-l1-plain,rand-l1-res-mace,rand-l1-res-p6,mace-off23-small,rand-l1-res@tab,rand-l1-res@plain,rand-l0-plain@plain"
+          - "mace-mp-0-small,mace-mp-0-medium"
+    env:
+      MLIP_MODELS: ${{ matrix.models }}
+      MLIP_REQUIRE_FOUNDATION: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Python environment (CPU torch, mace-torch 0.3.17)
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python .venv/bin/python mace-torch==0.3.17 ase pytest maturin
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: mlip-models-v1-${{ hashFiles('scripts/fetch_models.sh') }}
+      - name: Foundation models (checksum-pinned)
+        run: bash scripts/fetch_models.sh
+      - name: Generate kernels (random test models + foundation models)
+        run: |
+          PYTHONPATH=codegen .venv/bin/python -m mlip_codegen test-models --family mace --foundation
+          # the code paths behind each optimisation flag
+          gen() { PYTHONPATH=codegen .venv/bin/python -m mlip_codegen generate "models/$1.model" --family mace --name "$1@$2" "${@:3}"; }
+          gen rand-l1-res tab --no-unroll
+          gen rand-l1-res plain --no-const-dims --no-unroll --no-fuse --no-elem-fact
+          gen rand-l0-plain plain --no-const-dims --no-unroll --no-fuse --no-elem-fact
+      - name: Build the Python extension
+        working-directory: crates/mlip-python
+        run: VIRTUAL_ENV=$GITHUB_WORKSPACE/.venv $GITHUB_WORKSPACE/.venv/bin/maturin develop --release --uv
+      - name: Tests (all phases; per-ISA kernels)
+        run: |
+          .venv/bin/python -m pytest tests -m "not slow" -q
+          MLIP_ISA=avx2 .venv/bin/python -m pytest tests/mace/test_phase4_kernel.py tests/mace/test_phase4_f32.py -q
+          MLIP_ISA=scalar .venv/bin/python -m pytest tests/mace/test_phase4_kernel.py tests/mace/test_phase4_f32.py -q
+      - name: NVE energy conservation
+        run: .venv/bin/python -m pytest tests/mace/test_validation.py -m slow -q
+      - name: wasm32 + SIMD128 build, checked against the native kernels
+        run: |
+          RUSTFLAGS="-C target-feature=+simd128" cargo build --release -p mlip-wasm --target wasm32-unknown-unknown
+          .venv/bin/python -m pytest tests/test_wasm.py -q

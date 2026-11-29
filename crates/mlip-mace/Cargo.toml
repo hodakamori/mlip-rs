@@ -1,0 +1,14 @@
+[package]
+name = "mlip-mace"
+version = "0.1.0"
+edition = "2021"
+description = "MACE family for mlip-rs: generated kernels for mace-torch models and their reference engine"
+license = "MIT"
+build = "build.rs"
+
+[features]
+default = ["parallel"]
+parallel = ["mlip-core/parallel"]
+
+[dependencies]
+mlip-core = { path = "../mlip-core", default-features = false }

@@ -47,7 +47,7 @@ def main():
     has_sym = any(k[0].startswith("symmetrix") for k in list(best) + list(fail))
 
     print("### Time per step (ms; energy + forces)\n")
-    head = "| system | atoms | edges | model | mace-torch 1 th | mace-torch 4 th | mace-rs f64 1 th | mace-rs f64 4 th | mace-rs f32 1 th | mace-rs f32 4 th |"
+    head = "| system | atoms | edges | model | mace-torch 1 th | mace-torch 4 th | mlip-rs f64 1 th | mlip-rs f64 4 th | mlip-rs f32 1 th | mlip-rs f32 4 th |"
     sep = "| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |"
     print(head)
     print(sep)
@@ -62,8 +62,8 @@ def main():
         print(row)
 
     if has_sym:
-        print("\n### mace-rs and Symmetrix (ms per step; ratio = Symmetrix / mace-rs, above 1 means mace-rs is faster)\n")
-        print("| system | model | dtype | Symmetrix 1 th | mace-rs 1 th | ratio | Symmetrix 2 th | mace-rs 2 th | ratio | Symmetrix 4 th | mace-rs 4 th | ratio |")
+        print("\n### mlip-rs and Symmetrix (ms per step; ratio = Symmetrix / mlip-rs, above 1 means mlip-rs is faster)\n")
+        print("| system | model | dtype | Symmetrix 1 th | mlip-rs 1 th | ratio | Symmetrix 2 th | mlip-rs 2 th | ratio | Symmetrix 4 th | mlip-rs 4 th | ratio |")
         print("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
         for m, s in cases:
             for impl, d, label in (("symmetrix", "float64", "f64"), ("symmetrix+ftz", "float64", "f64, Symmetrix with FTZ/DAZ"), ("symmetrix", "float32", "f32")):
@@ -75,7 +75,7 @@ def main():
                     out += [cell(best, fail, ks), cell(best, fail, kr), f"{best[ks] / best[kr]:.2f}" if ks in best and kr in best else "—"]
                 print(f"| {s} | {m} | {label} | " + " | ".join(out) + " |")
 
-    print("\n### Speed-up of mace-rs over mace-torch (same thread count)\n")
+    print("\n### Speed-up of mlip-rs over mace-torch (same thread count)\n")
     print("| system | model | f64, 1 th | f64, 4 th | f32, 1 th | f32, 4 th |")
     print("| --- | --- | ---: | ---: | ---: | ---: |")
     for m, s in cases:
@@ -86,7 +86,7 @@ def main():
         print(f"| {s} | {m} | " + " | ".join(out) + " |")
 
     print("\n### Time per atom (µs/atom/step)\n")
-    print("| system | model | mace-torch 1 th | mace-torch 4 th | mace-rs f64 1 th | mace-rs f64 4 th | mace-rs f32 1 th | mace-rs f32 4 th |")
+    print("| system | model | mace-torch 1 th | mace-torch 4 th | mlip-rs f64 1 th | mlip-rs f64 4 th | mlip-rs f32 1 th | mlip-rs f32 4 th |")
     print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
     for m, s in cases:
         a, _ = meta[(m, s)]
@@ -95,7 +95,7 @@ def main():
               ("rust", m, s, "float32", 1), ("rust", m, s, "float32", 4)]
         print(f"| {s} | {m} | " + " | ".join(cell(best, fail, k, scale=1e6 / a) for k in ks) + " |")
 
-    print("\n### Thread scaling of mace-rs (time per step in ms; speed-up over 1 thread; parallel efficiency)\n")
+    print("\n### Thread scaling of mlip-rs (time per step in ms; speed-up over 1 thread; parallel efficiency)\n")
     print("| system | model | dtype | 1 th | 2 th | 4 th | speed-up 2 / 4 th | efficiency 4 th |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
     for m, s in cases:
@@ -132,7 +132,7 @@ def memory_table(path):
         elif "error" in r:
             fail[k] = "out of memory" if "memory" in r["error"].lower() else "failed"
     print("\n### Peak memory per process (MB resident, 4 threads; one step after loading)\n")
-    print("| system | edges | model | mace-torch | mace-rs f64 | mace-rs f32 |")
+    print("| system | edges | model | mace-torch | mlip-rs f64 | mlip-rs f32 |")
     print("| --- | ---: | --- | ---: | ---: | ---: |")
     for s in SYSTEMS:
         for m in MODELS:

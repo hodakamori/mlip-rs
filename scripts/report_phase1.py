@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "codegen")]
 
 from conftest import ALL_MODELS, load_spec, load_torch_model, systems_for  # noqa: E402
-from mace_codegen.reference import forward  # noqa: E402
-from mace_codegen.torchref import build_graph, run_torch, species_index  # noqa: E402
+from mlip_codegen.mace.reference import forward  # noqa: E402
+from mlip_codegen.mace.torchref import build_graph, run_torch, species_index  # noqa: E402
 
 for name in sys.argv[1:] or ALL_MODELS:
     try:

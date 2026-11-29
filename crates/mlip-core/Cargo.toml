@@ -1,0 +1,19 @@
+[package]
+name = "mlip-core"
+version = "0.1.0"
+edition = "2021"
+description = "Model-independent runtime (neighbour list, SIMD, threads, driver) for generated MLIP kernels"
+license = "MIT"
+
+[features]
+default = ["parallel"]
+# Multi-threading over atoms and edges (rayon). Off for wasm32 builds,
+# which have no threads without SharedArrayBuffer support.
+parallel = ["dep:rayon"]
+
+[dependencies]
+# The only dependency besides std: a work-stealing thread pool. Used only
+# as a pool (static, edge-balanced partitions -> deterministic results for
+# a fixed thread count).
+rayon = { version = "1.10", optional = true }
+

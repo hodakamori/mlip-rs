@@ -1,10 +1,10 @@
-"""Accuracy of Symmetrix and of mace-rs f32 against mace-rs f64.
+"""Accuracy of Symmetrix and of mlip-rs f32 against mlip-rs f64.
 
 Usage: python bench/compare_symmetrix.py   (after bench/final.py --only symmetrix)
 
-mace-rs f64 is the reference: it agrees with mace-torch to 1e-14 relative
+mlip-rs f64 is the reference: it agrees with mace-torch to 1e-14 relative
 in energy and 1e-13 eV/Å in forces on every system mace-torch can run
-(tests/test_phase4_kernel.py), and it also runs the systems mace-torch
+(tests/mace/test_phase4_kernel.py), and it also runs the systems mace-torch
 cannot fit in memory. Symmetrix replaces the radial MLP by splines, so its
 f64 results carry the spline error. Prints a markdown table.
 """
@@ -22,16 +22,16 @@ sys.path.insert(0, str(ROOT / "codegen"))
 
 
 def main():
-    import mace_rs
+    import mlip_rs
     from bench_torch import make_system
 
-    print("| system | model | Symmetrix f64: ΔE (meV/atom) | max ΔF (meV/Å) | Symmetrix f32: ΔE | max ΔF | mace-rs f32: ΔE | max ΔF |")
+    print("| system | model | Symmetrix f64: ΔE (meV/atom) | max ΔF (meV/Å) | Symmetrix f32: ΔE | max ΔF | mlip-rs f32: ΔE | max ΔF |")
     print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
     files = sorted((ROOT / "bench" / "out" / "symmetrix").glob("*_float64.npz"))
     for f64 in files:
         model, system, _ = f64.stem.split("_")
         atoms = make_system(system)
-        rm = mace_rs.Model(model)
+        rm = mlip_rs.Model(model)
         args = (np.ascontiguousarray(atoms.positions), atoms.numbers.tolist(), np.asarray(atoms.cell.array, float).ravel().tolist(), [bool(x) for x in atoms.pbc])
         ref = rm.compute(*args, forces=True, threads=4)
         e0, f0 = ref["energy"], np.array(ref["forces"]).reshape(-1, 3)

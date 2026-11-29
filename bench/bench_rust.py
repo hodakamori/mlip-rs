@@ -1,10 +1,10 @@
 """Time the Rust kernels (energy + forces) per step.
 
-Usage: python bench/bench_rust.py MODEL SYSTEM [--method compute|compute_generic]
+Usage: python bench/bench_rust.py MODEL SYSTEM [--method compute|compute_reference]
        [--threads N] [--repeat R]
 
 Prints one JSON line. ``compute`` runs the specialised generated kernel,
-``compute_generic`` the generic reference engine. Every timed call builds
+``compute_reference`` the generic reference engine. Every timed call builds
 its own neighbour list (``Model.compute``), whereas bench_torch.py builds
 the graph outside the timed region: the comparison is conservative for
 Rust (the list is ``timings["neighbor_list"]``, under 1 % of a step).
@@ -40,16 +40,16 @@ def main():
     args = ap.parse_args()
     os.environ["RAYON_NUM_THREADS"] = str(args.threads)
 
-    import mace_rs
+    import mlip_rs
     from bench_torch import make_system
 
-    rm = mace_rs.Model(args.model)
+    rm = mlip_rs.Model(args.model)
     atoms = make_system(args.system)
     pos = np.ascontiguousarray(atoms.positions)
     cell = np.asarray(atoms.cell.array, dtype=float).ravel().tolist()
     pbc = [bool(x) for x in atoms.pbc]
     fn = getattr(rm, args.method)
-    kwargs = {"threads": args.threads, "dtype": args.dtype} if args.method != "compute_generic" else {}
+    kwargs = {"threads": args.threads, "dtype": args.dtype} if args.method != "compute_reference" else {}
     times = []
     out = None
     for i in range(args.warmup + args.repeat):

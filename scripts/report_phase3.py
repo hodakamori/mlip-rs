@@ -8,14 +8,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "codegen")]
 
-import mace_rs  # noqa: E402
+import mlip_rs  # noqa: E402
 from conftest import load_torch_model, systems_for  # noqa: E402
-from mace_codegen.torchref import build_graph, run_torch  # noqa: E402
+from mlip_codegen.mace.torchref import build_graph, run_torch  # noqa: E402
 from test_phase3_forces import finite_difference, rust_compute  # noqa: E402
 
-method = "compute_generic"
-for name in sys.argv[1:] or mace_rs.available_models():
-    model, rm = load_torch_model(name), mace_rs.Model(name)
+method = "compute_reference"
+for name in sys.argv[1:] or mlip_rs.available_models():
+    model, rm = load_torch_model(name), mlip_rs.Model(name)
     worst, fmax, fd_worst = 0.0, 0.0, 0.0
     rng = np.random.default_rng(1)
     for atoms in systems_for(name).values():

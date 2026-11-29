@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "codegen"))
 
 
 def make_system(name: str):
-    from mace_codegen import systems
+    from mlip_codegen import systems
 
     if name == "water192":
         return systems.water_box(64, seed=0)
@@ -45,7 +45,7 @@ def main():
     import torch
 
     torch.set_num_threads(args.threads)
-    from mace_codegen.torchref import build_graph, load_model, make_data
+    from mlip_codegen.mace.torchref import build_graph, load_model, make_data
 
     model = load_model(args.model)
     for p in model.parameters():

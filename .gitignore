@@ -1,7 +1,7 @@
 # Local Python environment and downloaded / generated artefacts.
-.venv/
-models/
-generated/
+.venv
+models
+generated
 target/
 *.so
 __pycache__/

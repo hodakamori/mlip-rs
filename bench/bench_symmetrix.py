@@ -13,13 +13,13 @@ Models that need ``symmetrix.experimental.MACEFoundation`` (MACE-MP-0, on
 the CPU): its evaluator's ``compute(positions, numbers, cell, pbc)`` is timed.
 It keeps a neighbour list with a 1 Å skin, built in the warm-up call and
 reused afterwards (the positions do not change), and it also computes the
-virial, which mace-rs does not.
+virial, which mlip-rs does not.
 
 ``--save`` writes the energy and forces so they can be compared with
-mace-rs / mace-torch (bench/compare_symmetrix.py). ``--ftz-lib`` (a shared
+mlip-rs / mace-torch (bench/compare_symmetrix.py). ``--ftz-lib`` (a shared
 library built from bench/ftz.c: ``gcc -O2 -shared -fPIC -o libftz.so
 bench/ftz.c``) sets flush-to-zero and denormals-are-zero first, to test
-whether subnormal weights slow a model down (mace-rs flushes them when it
+whether subnormal weights slow a model down (mlip-rs flushes them when it
 generates the kernels).
 """
 

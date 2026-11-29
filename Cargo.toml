@@ -1,7 +1,5 @@
-# Separate workspace from megane's root one: nothing here is built by the
-# megane CI jobs, and megane's crates do not depend on it (yet).
 [workspace]
-members = ["runtime", "bindings", "wasm"]
+members = ["crates/mlip-core", "crates/mlip-mace", "crates/mlip", "crates/mlip-python", "crates/mlip-wasm"]
 resolver = "2"
 
 [profile.release]

@@ -1,0 +1,19 @@
+[package]
+name = "mlip-python"
+version = "0.1.0"
+edition = "2021"
+description = "PyO3 bindings + ASE calculator over every model family compiled into mlip (validation, benchmarks, MD)"
+license = "MIT"
+
+[lib]
+name = "_mlip_rs"
+crate-type = ["cdylib"]
+
+[features]
+default = ["mace"]
+mace = ["mlip/mace"]
+
+[dependencies]
+mlip = { path = "../mlip", default-features = false, features = ["parallel"] }
+# The only non-std dependency here: the Python extension itself.
+pyo3 = { version = "0.28", features = ["extension-module"] }

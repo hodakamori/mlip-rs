@@ -1,0 +1,16 @@
+[package]
+name = "mlip"
+version = "0.1.0"
+edition = "2021"
+description = "Generated, model-specialised MLIP kernels: one registry over every model family compiled in"
+license = "MIT"
+
+[features]
+default = ["parallel", "mace"]
+parallel = ["mlip-core/parallel", "mlip-mace?/parallel"]
+# One feature per model family.
+mace = ["dep:mlip-mace"]
+
+[dependencies]
+mlip-core = { path = "../mlip-core", default-features = false }
+mlip-mace = { path = "../mlip-mace", default-features = false, optional = true }

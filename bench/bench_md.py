@@ -29,11 +29,11 @@ def main():
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--label", default="")
     args = ap.parse_args()
-    import mace_rs
+    import mlip_rs
     from bench_torch import make_system
 
     atoms = make_system(args.system)
-    sess = mace_rs.Session(args.model, skin=args.skin)
+    sess = mlip_rs.Session(args.model, skin=args.skin)
     rng = np.random.default_rng(0)
     cell = np.asarray(atoms.cell.array, float).ravel().tolist()
     pbc = [bool(x) for x in atoms.pbc]

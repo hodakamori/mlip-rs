@@ -1,0 +1,17 @@
+[package]
+name = "mlip-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "wasm32 build of the generated MLIP kernels (plain C ABI, no JS glue)"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["mace"]
+mace = ["mlip/mace"]
+
+[dependencies]
+# No threads on wasm32-unknown-unknown: build without rayon.
+mlip = { path = "../mlip", default-features = false }

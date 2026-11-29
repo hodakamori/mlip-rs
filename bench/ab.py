@@ -2,7 +2,7 @@
 
 Usage: python bench/ab.py SYSTEM MODEL@va MODEL@vb [...] [--rounds 5] [--threads 1]
 
-Variants are generated under distinct names (``mace-codegen generate ...
+Variants are generated under distinct names (``mlip-codegen generate ...
 --name MODEL@vX <flags>``) and compiled into the same extension, so every
 round runs each variant once in a fresh process, in turn. Interleaving
 cancels slow drifts of the (virtualised) machine; the table reports the

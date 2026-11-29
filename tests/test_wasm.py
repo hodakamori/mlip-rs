@@ -1,7 +1,8 @@
-"""Phase 5: the wasm32 (SIMD128) build gives the native results.
+"""The wasm32 (SIMD128) build gives the native results, for every model of
+every family compiled into both.
 
 Build first:
-    RUSTFLAGS="-C target-feature=+simd128" cargo build --release -p mace-wasm \
+    RUSTFLAGS="-C target-feature=+simd128" cargo build --release -p mlip-wasm \
         --target wasm32-unknown-unknown
 """
 
@@ -16,20 +17,29 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "mace_wasm.wasm"
-mace_rs = pytest.importorskip("mace_rs")
+WASM = ROOT / "target" / "wasm32-unknown-unknown" / "release" / "mlip_wasm.wasm"
+mlip_rs = pytest.importorskip("mlip_rs")
+
+
+def systems_for(elements):
+    """Small test systems built only from elements the model covers."""
+    from mlip_codegen import systems
+
+    el = set(elements)
+    out = []
+    if {1, 8} <= el:
+        out.append(systems.water_box(8, seed=4))
+    if {1, 6, 7, 8} <= el:
+        out.append(systems.random_molecule(14, seed=3))
+    if {8, 22, 38} <= el:
+        out.append(systems.srtio3((2, 2, 2), rattle=0.05, seed=6))
+    return out
 
 
 def _cases():
-    from mace_codegen import systems
-
     out = []
-    for name in mace_rs.available_models():
-        if name.startswith("mace-mp"):
-            atoms_list = [systems.water_box(8, seed=4), systems.srtio3((2, 2, 2), rattle=0.05, seed=6)]
-        else:
-            atoms_list = [systems.water_box(8, seed=4), systems.random_molecule(14, seed=3)]
-        for atoms in atoms_list:
+    for name in mlip_rs.available_models():
+        for atoms in systems_for(mlip_rs.Model(name).elements):
             for f32 in (False, True):
                 out.append((name, atoms, f32))
     return out
@@ -62,7 +72,7 @@ def test_wasm_matches_native(tmp_path):
         if "error" in r:  # model not compiled into the wasm build
             continue
         assert r["rc"] == 0, r
-        native = mace_rs.Model(name).compute(
+        native = mlip_rs.Model(name).compute(
             np.ascontiguousarray(atoms.positions),
             atoms.numbers.tolist(),
             np.asarray(atoms.cell.array, float).ravel().tolist(),
